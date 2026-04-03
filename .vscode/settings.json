@@ -1,4 +1,13 @@
 {
     "cmake.sourceDirectory": "D:/projects/flutter/stegano_ai/windows/flutter",
-    "cmake.ignoreCMakeListsMissing": true
+    "cmake.ignoreCMakeListsMissing": true,
+    "java.import.gradle.enabled": false,
+    "java.import.exclusions": [
+        "android",
+        "android/**",
+        "app/android",
+        "app/android/**",
+        "**/.dart_tool/**",
+        "**/build/**"
+    ]
 }
