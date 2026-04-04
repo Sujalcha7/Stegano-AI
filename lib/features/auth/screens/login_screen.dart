@@ -166,6 +166,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         : const Icon(Icons.login),
                     label: Text(_isLoading ? 'Signing in...' : 'Sign In'),
                   ),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: _isLoading ? null : () => context.go('/register'),
+                    child: const Text('Don\'t have an account? Register'),
+                  ),
                 ],
               ),
             ),

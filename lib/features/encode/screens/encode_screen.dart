@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -20,6 +21,7 @@ class _EncodeScreenState extends State<EncodeScreen> {
 
   PlatformFile? _selectedImage;
   bool _isEncoding = false;
+  bool _isDownloading = false;
   EncodeResult? _encodedResult;
 
   @override
@@ -113,25 +115,41 @@ class _EncodeScreenState extends State<EncodeScreen> {
 
   Future<void> _downloadEncodedImage() async {
     final encoded = _encodedResult;
-    if (encoded == null) {
+    if (encoded == null || _isDownloading) {
       return;
     }
 
-    final defaultName = encoded.imageUrl.split('/').last;
-    final savePath = await FilePicker.platform.saveFile(
-      dialogTitle: 'Save encoded image',
-      fileName: defaultName.isEmpty ? 'encoded_image.png' : defaultName,
-    );
-
-    if (savePath == null || savePath.isEmpty) {
-      return;
-    }
+    setState(() {
+      _isDownloading = true;
+    });
 
     try {
-      await _api.downloadImage(imageUrl: encoded.imageUrl, savePath: savePath);
-      _showMessage('Image downloaded to $savePath');
+      // Step 1: Fetch bytes from server (required by FilePicker on Android/iOS)
+      final bytes = await _api.fetchImageBytes(encoded.imageUrl);
+
+      if (!mounted) {
+        return;
+      }
+
+      // Step 2: Use FilePicker to save with bytes
+      final fileName = encoded.imageUrl.split('/').last;
+      final savePath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save encoded image',
+        fileName: fileName.isEmpty ? 'encoded_image.png' : fileName,
+        bytes: Uint8List.fromList(bytes),
+      );
+
+      if (savePath != null && mounted) {
+        _showMessage('Image saved successfully.');
+      }
     } on Exception catch (error) {
       _showMessage(_extractErrorMessage(error));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDownloading = false;
+        });
+      }
     }
   }
 
@@ -312,21 +330,35 @@ class _EncodeScreenState extends State<EncodeScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
-                    Row(
+                    OverflowBar(
+                      alignment: MainAxisAlignment.end,
+                      spacing: 12,
+                      overflowSpacing: 12,
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _openEncodedImage,
-                            icon: const Icon(Icons.open_in_new),
-                            label: const Text('Open'),
-                          ),
+                        OutlinedButton.icon(
+                          onPressed: _openEncodedImage,
+                          icon: const Icon(Icons.open_in_new),
+                          label: const Text('Open'),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _downloadEncodedImage,
-                            icon: const Icon(Icons.download),
-                            label: const Text('Download'),
+                        FilledButton.icon(
+                          onPressed: (_isEncoding || _isDownloading)
+                              ? null
+                              : _downloadEncodedImage,
+                          icon: _isDownloading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.download),
+                          label: Text(_isDownloading ? 'SAVING...' : 'Download'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primary,
                           ),
                         ),
                       ],

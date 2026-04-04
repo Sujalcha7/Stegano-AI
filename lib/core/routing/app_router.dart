@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:stegano_ai/core/widgets/custom_bottom_nav_bar.dart';
 
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/register_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/encode/screens/encode_screen.dart';
 import '../../features/decode/screens/decode_screen.dart';
@@ -19,6 +20,10 @@ class AppRouter {
     initialLocation: '/login',
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return CustomBottomNavBar(navigationShell: navigationShell);

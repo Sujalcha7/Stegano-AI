@@ -173,6 +173,15 @@ class SteganoApiService {
     await _dio.download(resolvedUrl, savePath);
   }
 
+  Future<List<int>> fetchImageBytes(String imageUrl) async {
+    final resolvedUrl = resolveImageUrl(imageUrl);
+    final response = await _dio.get<List<int>>(
+      resolvedUrl,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return response.data!;
+  }
+
   String resolveImageUrl(String imageUrl) {
     if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
       return imageUrl;
