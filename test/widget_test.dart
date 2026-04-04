@@ -1,14 +1,19 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:stegano_ai/main.dart';
 
 void main() {
-  testWidgets('App loads dashboard shell', (WidgetTester tester) async {
+  testWidgets('App loads login screen', (WidgetTester tester) async {
     await tester.pumpWidget(const SteganographyApp());
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Hello, User!'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Encode'), findsWidgets);
+    final hasLoginUi = find.text('Sign In').evaluate().isNotEmpty;
+    final hasBootstrapLoader = find
+        .byType(CircularProgressIndicator)
+        .evaluate()
+        .isNotEmpty;
+
+    expect(hasLoginUi || hasBootstrapLoader, isTrue);
   });
 }

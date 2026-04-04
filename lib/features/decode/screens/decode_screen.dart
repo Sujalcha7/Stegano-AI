@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:dio/dio.dart';
+
+import '../../../core/network/stegano_api_service.dart';
+import '../../../core/utils/file_picker_service.dart';
 
 class DecodeScreen extends StatefulWidget {
   const DecodeScreen({super.key});
@@ -10,22 +15,64 @@ class DecodeScreen extends StatefulWidget {
 class _DecodeScreenState extends State<DecodeScreen> {
   bool _isDecoding = false;
   String? _decodedResult;
+  PlatformFile? _selectedImage;
+  final SteganoApiService _api = SteganoApiService();
 
-  void _simulateDecryption() async {
+  Future<void> _pickImage() async {
+    final picked = await FilePickerService.pickImage();
+    if (picked == null) {
+      return;
+    }
+
+    setState(() {
+      _selectedImage = picked;
+    });
+  }
+
+  Future<void> _decodeData() async {
+    if (_selectedImage == null) {
+      _showMessage('Please select an image first.');
+      return;
+    }
+
     setState(() {
       _isDecoding = true;
       _decodedResult = null;
     });
 
-    // Simulate delay
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (mounted) {
-      setState(() {
-        _isDecoding = false;
-        _decodedResult = "This is a highly classified secret extracted from the image. The ghost stays in the machine.";
-      });
+    try {
+      final response = await _api.decodeImage(file: _selectedImage!);
+      if (mounted) {
+        setState(() {
+          _decodedResult = response.hiddenText;
+        });
+      }
+    } on Exception catch (error) {
+      _showMessage(_extractErrorMessage(error));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDecoding = false;
+        });
+      }
     }
+  }
+
+  String _extractErrorMessage(Object error) {
+    if (error is DioException) {
+      final detail = (error.error as BackendException?)?.message;
+      return detail ?? error.message ?? 'Request failed. Please try again.';
+    }
+    return 'Error: ${error.toString()}';
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -34,10 +81,7 @@ class _DecodeScreenState extends State<DecodeScreen> {
       appBar: AppBar(
         title: const Text('Decode Data'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            onPressed: () {},
-          ),
+          IconButton(icon: const Icon(Icons.help_outline), onPressed: () {}),
         ],
       ),
       body: SingleChildScrollView(
@@ -52,9 +96,7 @@ class _DecodeScreenState extends State<DecodeScreen> {
             ),
             const SizedBox(height: 12),
             InkWell(
-              onTap: () {
-                // TODO: Implement image picker
-              },
+              onTap: _pickImage,
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 width: double.infinity,
@@ -63,7 +105,9 @@ class _DecodeScreenState extends State<DecodeScreen> {
                   color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.5),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withOpacity(0.5),
                     width: 1,
                   ),
                 ),
@@ -77,10 +121,13 @@ class _DecodeScreenState extends State<DecodeScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Tap to locate target file...',
+                      _selectedImage == null
+                          ? 'Tap to locate target file...'
+                          : _selectedImage!.name,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -92,18 +139,21 @@ class _DecodeScreenState extends State<DecodeScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _isDecoding ? null : _simulateDecryption,
-                icon: _isDecoding 
+                onPressed: _isDecoding ? null : _decodeData,
+                icon: _isDecoding
                     ? const SizedBox(
-                        width: 20, 
-                        height: 20, 
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Icon(Icons.lock_open_outlined),
                 label: Text(_isDecoding ? 'DECRYPTING...' : 'DECODE DATA'),
               ),
             ),
-            
+
             const SizedBox(height: 48),
 
             // Result Area

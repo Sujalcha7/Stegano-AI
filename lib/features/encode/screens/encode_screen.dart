@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:dio/dio.dart';
+
+import '../../../core/network/stegano_api_service.dart';
+import '../../../core/utils/file_picker_service.dart';
 
 class EncodeScreen extends StatefulWidget {
   const EncodeScreen({super.key});
@@ -10,11 +16,123 @@ class EncodeScreen extends StatefulWidget {
 class _EncodeScreenState extends State<EncodeScreen> {
   double _embeddingDensity = 50.0;
   final TextEditingController _secretController = TextEditingController();
+  final SteganoApiService _api = SteganoApiService();
+
+  PlatformFile? _selectedImage;
+  bool _isEncoding = false;
+  EncodeResult? _encodedResult;
 
   @override
   void dispose() {
     _secretController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final picked = await FilePickerService.pickImage();
+    if (picked == null) {
+      return;
+    }
+
+    setState(() {
+      _selectedImage = picked;
+    });
+  }
+
+  Future<void> _encodeData() async {
+    if (_selectedImage == null) {
+      _showMessage('Please select an image first.');
+      return;
+    }
+
+    final secretText = _secretController.text.trim();
+    if (secretText.isEmpty) {
+      _showMessage('Please enter secret text to encode.');
+      return;
+    }
+
+    setState(() {
+      _isEncoding = true;
+      _encodedResult = null;
+    });
+
+    try {
+      final result = await _api.encodeImage(
+        file: _selectedImage!,
+        text: secretText,
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _encodedResult = result;
+      });
+      _showMessage('Encoded successfully.');
+    } on Exception catch (error) {
+      _showMessage(_extractErrorMessage(error));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isEncoding = false;
+        });
+      }
+    }
+  }
+
+  String _extractErrorMessage(Object error) {
+    if (error is DioException) {
+      final detail = (error.error as BackendException?)?.message;
+      return detail ?? error.message ?? 'Request failed. Please try again.';
+    }
+    return 'Error: ${error.toString()}';
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openEncodedImage() async {
+    final encoded = _encodedResult;
+    if (encoded == null) {
+      return;
+    }
+
+    final url = Uri.parse(_api.resolveImageUrl(encoded.imageUrl));
+    final launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      _showMessage('Could not open image URL.');
+    }
+  }
+
+  Future<void> _downloadEncodedImage() async {
+    final encoded = _encodedResult;
+    if (encoded == null) {
+      return;
+    }
+
+    final defaultName = encoded.imageUrl.split('/').last;
+    final savePath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save encoded image',
+      fileName: defaultName.isEmpty ? 'encoded_image.png' : defaultName,
+    );
+
+    if (savePath == null || savePath.isEmpty) {
+      return;
+    }
+
+    try {
+      await _api.downloadImage(imageUrl: encoded.imageUrl, savePath: savePath);
+      _showMessage('Image downloaded to $savePath');
+    } on Exception catch (error) {
+      _showMessage(_extractErrorMessage(error));
+    }
   }
 
   @override
@@ -23,10 +141,7 @@ class _EncodeScreenState extends State<EncodeScreen> {
       appBar: AppBar(
         title: const Text('Encode Data'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            onPressed: () {},
-          ),
+          IconButton(icon: const Icon(Icons.help_outline), onPressed: () {}),
         ],
       ),
       body: SingleChildScrollView(
@@ -41,9 +156,7 @@ class _EncodeScreenState extends State<EncodeScreen> {
             ),
             const SizedBox(height: 12),
             InkWell(
-              onTap: () {
-                // TODO: Implement image picker
-              },
+              onTap: _pickImage,
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 width: double.infinity,
@@ -52,7 +165,9 @@ class _EncodeScreenState extends State<EncodeScreen> {
                   color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.5),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withOpacity(0.5),
                     width: 1,
                   ),
                 ),
@@ -66,10 +181,13 @@ class _EncodeScreenState extends State<EncodeScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Tap to browse files',
+                      _selectedImage == null
+                          ? 'Tap to browse files'
+                          : _selectedImage!.name,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.secondary,
-                          ),
+                        color: Theme.of(context).colorScheme.secondary,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -78,10 +196,7 @@ class _EncodeScreenState extends State<EncodeScreen> {
             const SizedBox(height: 32),
 
             // Secret Data Input
-            Text(
-              'Secret Data',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text('Secret Data', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             TextField(
               controller: _secretController,
@@ -97,7 +212,9 @@ class _EncodeScreenState extends State<EncodeScreen> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withOpacity(0.5),
                     width: 2,
                   ),
                 ),
@@ -116,9 +233,9 @@ class _EncodeScreenState extends State<EncodeScreen> {
                 Text(
                   '${_embeddingDensity.toInt()}%',
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -127,9 +244,13 @@ class _EncodeScreenState extends State<EncodeScreen> {
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 8,
                 activeTrackColor: Theme.of(context).colorScheme.primary,
-                inactiveTrackColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                inactiveTrackColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest,
                 thumbColor: Theme.of(context).colorScheme.primary,
-                overlayColor: Theme.of(context).colorScheme.primary.withOpacity(0.12),
+                overlayColor: Theme.of(
+                  context,
+                ).colorScheme.primary.withOpacity(0.12),
               ),
               child: Slider(
                 value: _embeddingDensity,
@@ -146,8 +267,8 @@ class _EncodeScreenState extends State<EncodeScreen> {
             Text(
               'Higher density increases capacity but may degrade image quality.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.secondary,
-                  ),
+                color: Theme.of(context).colorScheme.secondary,
+              ),
             ),
             const SizedBox(height: 48),
 
@@ -155,13 +276,65 @@ class _EncodeScreenState extends State<EncodeScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: () {
-                  // TODO: Implement encoding logic
-                },
-                icon: const Icon(Icons.lock_outline),
-                label: const Text('ENCODE DATA'),
+                onPressed: _isEncoding ? null : _encodeData,
+                icon: _isEncoding
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.lock_outline),
+                label: Text(_isEncoding ? 'ENCODING...' : 'ENCODE DATA'),
               ),
             ),
+            if (_encodedResult != null) ...[
+              const SizedBox(height: 24),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _encodedResult!.message,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Image URL: ${_api.resolveImageUrl(_encodedResult!.imageUrl)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _openEncodedImage,
+                            icon: const Icon(Icons.open_in_new),
+                            label: const Text('Open'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _downloadEncodedImage,
+                            icon: const Icon(Icons.download),
+                            label: const Text('Download'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

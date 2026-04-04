@@ -48,3 +48,24 @@ app.*.map.json
 /app/.dart_tool/
 /app/build/
 /app/.idea/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+key.properties
+*.jks
+*.keystore
+
+# Android local SDK path (machine specific)
+/android/local.properties
+
+# Local analysis/output artifacts
+/app/analyze_output.txt
+
+# Node/server local dependencies and outputs
+/server/node_modules/
+/server/dist/
+/server/.env
+/server/.env.*
+!/server/.env.example

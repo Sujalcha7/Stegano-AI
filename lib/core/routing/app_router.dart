@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stegano_ai/core/widgets/custom_bottom_nav_bar.dart';
 
+import '../../features/auth/screens/login_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/encode/screens/encode_screen.dart';
 import '../../features/decode/screens/decode_screen.dart';
@@ -12,11 +13,12 @@ class AppRouter {
   AppRouter._();
 
   static final rootNavigatorKey = GlobalKey<NavigatorState>();
-  
+
   static final GoRouter router = GoRouter(
     navigatorKey: rootNavigatorKey,
-    initialLocation: '/dashboard',
+    initialLocation: '/login',
     routes: [
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return CustomBottomNavBar(navigationShell: navigationShell);
